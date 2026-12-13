@@ -49,6 +49,8 @@ public class Album implements Serializable {
 	@jakarta.persistence.Column(length = 600)
 	private String descripcion;
 	private Boolean publico;
+	/** Álbum de cartas para cambiar: se comparte como lista de cambios. */
+	private Boolean cambio;
 	/** Identificador público para compartir por enlace */
 	@jakarta.persistence.Column(unique = true)
 	private String enlace;
@@ -61,6 +63,8 @@ public class Album implements Serializable {
 	public void setPortada(String portada) { this.portada = portada; }
 	public String getDescripcion() { return descripcion; }
 	public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+	public boolean isCambio() { return Boolean.TRUE.equals(cambio); }
+	public void setCambio(Boolean cambio) { this.cambio = cambio; }
 	public boolean isPublico() { return Boolean.TRUE.equals(publico); }
 	public void setPublico(Boolean publico) { this.publico = publico; }
 	public String getEnlace() { return enlace; }

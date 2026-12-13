@@ -42,6 +42,7 @@ public class PublicoController {
 		r.put("formato", a.getFormato());
 		r.put("descripcion", a.getDescripcion());
 		r.put("portada", a.getPortada());
+		r.put("cambio", a.isCambio());
 		r.put("usuario", a.getUsuario() != null ? a.getUsuario().getUsername() : null);
 		List<Map<String, Object>> copias = cartas.findAllByAlbum(a).stream().map(c -> {
 			Map<String, Object> m = new HashMap<>();
@@ -53,6 +54,7 @@ public class PublicoController {
 			m.put("idioma", c.getIdioma());
 			m.put("zona", c.getZona());
 			m.put("nombre", c.getNombre());
+			m.put("oracleId", c.getOracleId());
 			return m;
 		}).toList();
 		r.put("copias", copias);

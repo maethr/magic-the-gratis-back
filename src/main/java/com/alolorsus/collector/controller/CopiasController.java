@@ -251,6 +251,7 @@ public class CopiasController {
 		}
 		if ((v = texto(d, "tipo")) != null && en(TIPOS, v)) a.setTipo(v);
 		if ((v = texto(d, "formato")) != null && en(FORMATOS, v)) a.setFormato(v);
+		if (d.get("cambio") instanceof Boolean c) a.setCambio(c);
 		if (d.get("publico") instanceof Boolean b) {
 			a.setPublico(b);
 			if (b && a.getEnlace() == null) a.setEnlace(UUID.randomUUID().toString().replace("-", "").substring(0, 12));
