@@ -15,7 +15,7 @@ public class GuardiaSesion implements WebMvcConfigurer, HandlerInterceptor {
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(this).addPathPatterns("/collector/**")
-				.excludePathPatterns("/collector/sesion", "/collector/sesion/**", "/collector/usuarios/login",
+				.excludePathPatterns("/collector/sesion", "/collector/sesion/**", "/collector/usuarios/login", "/collector/usuarios/google", "/collector/google/config",
 						"/collector/publico/**");
 	}
 

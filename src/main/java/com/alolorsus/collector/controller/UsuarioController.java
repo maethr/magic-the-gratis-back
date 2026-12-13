@@ -146,7 +146,16 @@ public class UsuarioController {
 			if (password.length() < 6) {
 				return new ResponseEntity<>(mensaje("La contraseña necesita al menos 6 caracteres"), HttpStatus.BAD_REQUEST);
 			}
+			// Cambiar la propia contraseña exige la actual (salvo cuentas de Google que aún no tienen)
+			boolean propia = username.equals(Sesion.usuario(s));
+			if (propia && usuario.isTieneClave()) {
+				String actual = datos.str("passwordActual");
+				if (actual == null || !Claves.coincide(actual, usuario.getPassword())) {
+					return new ResponseEntity<>(mensaje("La contraseña actual no es correcta"), HttpStatus.FORBIDDEN);
+				}
+			}
 			usuario.setPassword(Claves.cifrar(password));
+			usuario.setSinClave(false);
 		}
 		if (datos.str("email") != null) usuario.setEmail(datos.str("email"));
 		if (datos.str("nombre") != null) usuario.setNombre(datos.str("nombre"));

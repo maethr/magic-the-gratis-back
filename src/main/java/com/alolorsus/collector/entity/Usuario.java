@@ -48,6 +48,23 @@ public class Usuario implements Serializable {
 	@Column(length = 4000)
 	private String preferencias;
 
+	/** Cuenta de Google enlazada («sub» del token de Google). */
+	@JsonIgnore
+	@Column(length = 64, unique = true)
+	private String googleId;
+
+	/** true si la cuenta se creó con Google y aún no tiene contraseña propia. */
+	@JsonIgnore
+	private Boolean sinClave;
+
+	public String getGoogleId() { return googleId; }
+	public void setGoogleId(String googleId) { this.googleId = googleId; }
+	public Boolean getSinClave() { return sinClave; }
+	public void setSinClave(Boolean sinClave) { this.sinClave = sinClave; }
+	/** Para el front: si hay que pedir la contraseña actual al cambiarla. */
+	public boolean isTieneClave() { return !Boolean.TRUE.equals(sinClave); }
+	public boolean isConGoogle() { return googleId != null; }
+
 	public String getAvatar() { return avatar; }
 	public void setAvatar(String avatar) { this.avatar = avatar; }
 	public String getPreferencias() { return preferencias; }
