@@ -152,7 +152,7 @@ public class CopiasController {
 		return cartas.save(nueva);
 	}
 
-	/** Cambia cantidad, acabado, estado, idioma, zona o la mueve a otro álbum. Cantidad 0 la borra. */
+	/** Cambia cantidad, acabado, estado, idioma, zona, impresión, o la mueve a otro álbum. Cantidad 0 la borra. */
 	@PatchMapping("/carta/{id}")
 	@Transactional
 	public ResponseEntity<?> editar(@PathVariable Integer id, @RequestBody Map<String, Object> d, HttpSession s) {
@@ -173,6 +173,20 @@ public class CopiasController {
 		if ((v = texto(d, "zona")) != null && en(ZONAS, v)) c.setZona(v);
 		if ((v = texto(d, "nombre")) != null && c.getNombre() == null) c.setNombre(v);
 		if ((v = texto(d, "oracleId")) != null && c.getOracleId() == null) c.setOracleId(v);
+
+		// Cambiar la impresión (el arte): de todas las copias o solo de «separar» de ellas
+		String impresion = texto(d, "impresion");
+		if (impresion != null && impresion.matches("[0-9a-f-]{36}") && !impresion.equals(c.getScryfallId())) {
+			Integer separar = numero(d, "separar");
+			int n = separar != null && separar > 0 && separar < c.getCantidad() ? separar : c.getCantidad();
+			Carta otra = new Carta();
+			otra.setScryfallId(impresion); otra.setCantidad(n); otra.setAcabado(c.getAcabado());
+			otra.setEstado(c.getEstado()); otra.setIdioma(c.getIdioma()); otra.setZona(c.getZona());
+			otra.setNombre(c.getNombre()); otra.setOracleId(c.getOracleId());
+			if (n < c.getCantidad()) { c.setCantidad(c.getCantidad() - n); cartas.save(c); }
+			else { cartas.delete(c); cartas.flush(); }
+			return ResponseEntity.ok(sumar(c.getAlbum(), otra));
+		}
 
 		Integer destino = numero(d, "album");
 		if (destino != null && !Objects.equals(destino, c.getAlbumId())) {
