@@ -11,6 +11,7 @@ import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 import jakarta.validation.constraints.NotEmpty;
 import com.fasterxml.jackson.annotation.JsonBackReference;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 
 @Entity(name = "usuarios")
@@ -20,6 +21,7 @@ public class Usuario implements Serializable {
 	private String username;
 
 	@NotEmpty
+	@JsonIgnore
 	private String password;
 
 	@NotEmpty

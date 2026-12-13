@@ -7,7 +7,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.Nullable;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,10 +22,12 @@ import com.alolorsus.collector.entity.Carta;
 import com.alolorsus.collector.entity.Usuario;
 import com.alolorsus.collector.service.AlbumService;
 import com.alolorsus.collector.service.UsuarioService;
+import com.alolorsus.collector.seguridad.Sesion;
+
+import jakarta.servlet.http.HttpSession;
 
 @RestController
 @RequestMapping("/collector")
-@CrossOrigin(origins = { "*" })
 public class AlbumController {
 
 	@Autowired
@@ -36,7 +37,7 @@ public class AlbumController {
 	private UsuarioService usuarioService;
 
 	@GetMapping("/album/{id}")
-	public ResponseEntity<Object> getAlbum(@PathVariable Integer id) {
+	public ResponseEntity<Object> getAlbum(@PathVariable Integer id, HttpSession sesion) {
 
 		// Obtener la página
 		Album album = albumService.getAlbum(id);
@@ -46,6 +47,7 @@ public class AlbumController {
 			String respuesta = "No existe el album solicitado";
 			return new ResponseEntity<>(respuesta, HttpStatus.NOT_FOUND);
 		}
+		Sesion.exigirDueno(sesion, album.getUsuario().getUsername());
 
 		// Si todo OK
 		return new ResponseEntity<>(album, HttpStatus.OK);
@@ -53,11 +55,12 @@ public class AlbumController {
 
 	@GetMapping("/user/{user}/albums")
 	public ResponseEntity<Object> getAlbumsFromUsuario(@PathVariable String user,
-			@Nullable @RequestParam Integer page) {
+			@Nullable @RequestParam Integer page, HttpSession sesion) {
 
 		// Si el usuario no existe
+		Sesion.exigirDueno(sesion, user);
 		Usuario usuario = usuarioService.findByUsername(user);
-		if (user == null) {
+		if (usuario == null) {
 			String respuesta = "El usuario no existe";
 			return new ResponseEntity<>(respuesta, HttpStatus.PRECONDITION_FAILED);
 		}
@@ -76,11 +79,12 @@ public class AlbumController {
 	}
 	
 	@GetMapping("/user/{user}/albums/all")
-	public ResponseEntity<Object> getAllAlbumsFromUsuario(@PathVariable String user) {
+	public ResponseEntity<Object> getAllAlbumsFromUsuario(@PathVariable String user, HttpSession sesion) {
 
 		// Si el usuario no existe
+		Sesion.exigirDueno(sesion, user);
 		Usuario usuario = usuarioService.findByUsername(user);
-		if (user == null) {
+		if (usuario == null) {
 			String respuesta = "El usuario no existe";
 			return new ResponseEntity<>(respuesta, HttpStatus.PRECONDITION_FAILED);
 		}
@@ -99,11 +103,12 @@ public class AlbumController {
 	}
 
 	@GetMapping("/user/{user}/albums/num")
-	public ResponseEntity<Object> countAlbumsFromUsuario(@PathVariable String user) {
+	public ResponseEntity<Object> countAlbumsFromUsuario(@PathVariable String user, HttpSession sesion) {
 
 		// Si el usuario no existe
+		Sesion.exigirDueno(sesion, user);
 		Usuario usuario = usuarioService.findByUsername(user);
-		if (user == null) {
+		if (usuario == null) {
 			String respuesta = "El usuario no existe";
 			return new ResponseEntity<>(respuesta, HttpStatus.PRECONDITION_FAILED);
 		}
@@ -115,9 +120,10 @@ public class AlbumController {
 
 	@PostMapping("/album")
 	@ResponseStatus(HttpStatus.CREATED)
-	public ResponseEntity<Object> createAlbum(@RequestParam String nombre, @RequestParam String usuario) {
+	public ResponseEntity<Object> createAlbum(@RequestParam String nombre, @RequestParam String usuario, HttpSession sesion) {
 
 		// Si el usuario no existe
+		Sesion.exigirDueno(sesion, usuario);
 		Usuario user = usuarioService.findByUsername(usuario);
 		if (user == null) {
 			String respuesta = "El usuario no existe";
@@ -138,7 +144,7 @@ public class AlbumController {
 	}
 
 	@GetMapping("/album/{id}/{page}")
-	public ResponseEntity<Object> getPaginaFromAlbum(@PathVariable Integer id, @PathVariable Integer page, @Nullable @RequestParam Integer size) {
+	public ResponseEntity<Object> getPaginaFromAlbum(@PathVariable Integer id, @PathVariable Integer page, @Nullable @RequestParam Integer size, HttpSession sesion) {
 
 		// Si el album no existe
 		Album album = albumService.getAlbum(id);
@@ -146,6 +152,7 @@ public class AlbumController {
 			String respuesta = "El album no existe";
 			return new ResponseEntity<>(respuesta, HttpStatus.PRECONDITION_FAILED);
 		}
+		Sesion.exigirDueno(sesion, album.getUsuario().getUsername());
 
 		// Obtener la página
 		Page<Carta> paginaCartas = albumService.getCartasFromAlbum(album, page, size);
@@ -160,7 +167,7 @@ public class AlbumController {
 	}
 
 	@PutMapping("/album/{id}")
-	public ResponseEntity<Object> addCartaToAlbum(@RequestParam String carta, @PathVariable Integer id) {
+	public ResponseEntity<Object> addCartaToAlbum(@RequestParam String carta, @PathVariable Integer id, HttpSession sesion) {
 		
 		// Si el album no existe
 		Album album = albumService.getAlbum(id);
@@ -168,6 +175,7 @@ public class AlbumController {
 			String respuesta = "El usuario no existe";
 			return new ResponseEntity<>(respuesta, HttpStatus.PRECONDITION_FAILED);
 		}
+		Sesion.exigirDueno(sesion, album.getUsuario().getUsername());
 
 		// Guardar la carta
 		Carta _carta = albumService.agregarCarta(carta, id);
@@ -183,14 +191,15 @@ public class AlbumController {
 	}
 	
 	@DeleteMapping("/album")
-	public ResponseEntity<Object> deleteCartaFromAlbum(@RequestParam Integer carta) {
+	public ResponseEntity<Object> deleteCartaFromAlbum(@RequestParam Integer carta, HttpSession sesion) {
 		
 		// Guardar la carta
 		Carta _carta = albumService.getCarta(carta);
 		if (_carta == null) {
-			String respuesta = "El usuario no existe";
+			String respuesta = "La carta no existe";
 			return new ResponseEntity<>(respuesta, HttpStatus.PRECONDITION_FAILED);
 		}
+		Sesion.exigirDueno(sesion, _carta.getAlbum().getUsuario().getUsername());
 		
 		albumService.eliminarCarta(carta);
 
@@ -200,7 +209,7 @@ public class AlbumController {
 	}
 	
 	@PutMapping("/album")
-	public ResponseEntity<Object> setNameToAlbum(@RequestParam Integer id, @RequestParam String nombre) {
+	public ResponseEntity<Object> setNameToAlbum(@RequestParam Integer id, @RequestParam String nombre, HttpSession sesion) {
 		
 		// Si el album no existe
 		Album album = albumService.getAlbum(id);
@@ -208,6 +217,7 @@ public class AlbumController {
 			String respuesta = "El usuario no existe";
 			return new ResponseEntity<>(respuesta, HttpStatus.PRECONDITION_FAILED);
 		}
+		Sesion.exigirDueno(sesion, album.getUsuario().getUsername());
 
 		// Guardar el album
 		Album _album = albumService.editarAlbum(album, nombre);

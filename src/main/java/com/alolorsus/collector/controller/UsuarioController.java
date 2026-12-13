@@ -6,14 +6,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,207 +18,148 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.alolorsus.collector.entity.Usuario;
+import com.alolorsus.collector.seguridad.Claves;
+import com.alolorsus.collector.seguridad.Sesion;
 import com.alolorsus.collector.service.UsuarioService;
 import com.alolorsus.util.JsonMap;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+
 @RestController
 @RequestMapping("/collector")
-@CrossOrigin(origins = { "*" })
 public class UsuarioController {
 
 	@Autowired
 	private UsuarioService usuarioService;
 
-	Map<String, Object> response = new HashMap<>();
-	/*************************************************************************************************************************************/
+	private static Map<String, Object> mensaje(String texto) {
+		Map<String, Object> m = new HashMap<>();
+		m.put("mensaje", texto);
+		return m;
+	}
 
-//	-login
-//	-ver mis datos
-//	-ver mis viajes
-//	-ver detalles del viaje
+	/* ---------- Sesión ---------- */
 
-	/**
-	 * Lista de Usuarios
-	 ***********************************************************************************************************************************/
+	@PostMapping(value = "/usuarios/login", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<?> login(@RequestBody JsonMap datos, HttpServletRequest req) {
+		String user = datos.str("username");
+		String pass = datos.str("password");
+		Usuario usuario = user == null ? null : usuarioService.findByUsername(user);
+		if (usuario == null || pass == null || !Claves.coincide(pass, usuario.getPassword())) {
+			return new ResponseEntity<>(mensaje("Usuario o contraseña incorrectos"), HttpStatus.UNAUTHORIZED);
+		}
+		// Sesión nueva para evitar fijación de sesión
+		HttpSession vieja = req.getSession(false);
+		if (vieja != null) vieja.invalidate();
+		Sesion.abrir(req.getSession(true), usuario);
+		Map<String, Object> r = mensaje("Acceso concedido");
+		r.put("usuario", usuario);
+		return ResponseEntity.ok(r);
+	}
+
+	@GetMapping("/sesion")
+	public ResponseEntity<?> sesion(HttpSession s) {
+		String u = Sesion.usuario(s);
+		Map<String, Object> r = new HashMap<>();
+		r.put("usuario", u == null ? null : usuarioService.findByUsername(u));
+		return ResponseEntity.ok(r);
+	}
+
+	@PostMapping("/sesion/salir")
+	public ResponseEntity<?> salir(HttpServletRequest req) {
+		HttpSession s = req.getSession(false);
+		if (s != null) s.invalidate();
+		return ResponseEntity.ok(mensaje("Sesión cerrada"));
+	}
+
+	/* ---------- Usuarios ---------- */
 
 	@GetMapping("/usuarios")
-	public List<Usuario> listaDeUsuarios() {
+	public List<Usuario> listaDeUsuarios(HttpSession s) {
+		Sesion.exigirAdmin(s);
 		return this.usuarioService.findAll();
 	}
-	
+
 	@GetMapping("/usuarios/page/{pagina}")
-	public Page<Usuario> listaDeUsuarios(@PathVariable Integer pagina) {
-		Pageable pageable = PageRequest.of(pagina, 7);
-		return this.usuarioService.findAll(pageable);
+	public Page<Usuario> listaDeUsuarios(@PathVariable Integer pagina, HttpSession s) {
+		Sesion.exigirAdmin(s);
+		return this.usuarioService.findAll(PageRequest.of(pagina, 7));
 	}
 
-	/**
-	 * Get Usuario
-	 ***********************************************************************************************************************************/
-
-	@GetMapping("/usuarios/{id}")
-	public ResponseEntity<?> getUsuario(@PathVariable String username) {
-		Usuario usuario = null;
-		try {
-			usuario = this.usuarioService.findByUsername(username);
-			System.out.println("TODO BIEN GET USUARIO");
-		} catch (DataAccessException dae) {
-			this.response.put("mensaje", "Error de acceso a la base de datos");
-			this.response.put("error", dae.getMessage().concat(" ").concat(dae.getMostSpecificCause().getMessage()));
-			return new ResponseEntity<Map<String, Object>>(this.response, HttpStatus.NOT_FOUND);
-		}
+	@GetMapping("/usuarios/{username}")
+	public ResponseEntity<?> getUsuario(@PathVariable String username, HttpSession s) {
+		Sesion.exigirDueno(s, username);
+		Usuario usuario = this.usuarioService.findByUsername(username);
 		if (usuario == null) {
-			this.response.put("mensaje",
-					"El usuario con el Id ".concat(username.concat(" no se encuentra en el sistema")));
-			return new ResponseEntity<Map<String, Object>>(this.response, HttpStatus.NOT_FOUND);
+			return new ResponseEntity<>(mensaje("El usuario no existe"), HttpStatus.NOT_FOUND);
 		}
-		return new ResponseEntity<Usuario>(usuario, HttpStatus.OK);
+		return ResponseEntity.ok(usuario);
 	}
 
-	/**
-	 * Get Login
-	 ***********************************************************************************************************************************/
+	/** Registro: abre sesión con la cuenta nueva. */
+	@PostMapping(value = "/usuario", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public ResponseEntity<?> create(@RequestBody JsonMap datos, HttpServletRequest req) {
+		String username = datos.str("username");
+		String password = datos.str("password");
+		String email = datos.str("email");
+		String nombre = datos.str("nombre");
 
-	@PostMapping("/usuarios/login")
-
-	public ResponseEntity<?> usuarioLogin(@RequestParam String user, @RequestParam String pass) {
-
-		//pass = StringHash.getHashString(pass);
-		Usuario usuario = null;
-		try {
-			usuario = this.usuarioService.findByUsernameAndPassword(user, pass);
-		} catch (DataAccessException dae) {
-			this.response.put("mensaje", "Error de acceso a la base de datos");
-			this.response.put("error", dae.getMessage().concat(" ").concat(dae.getMostSpecificCause().getMessage()));
-			return new ResponseEntity<Map<String, Object>>(this.response, HttpStatus.NOT_FOUND);
+		if (username == null || username.isBlank() || password == null || email == null || email.isBlank()) {
+			return new ResponseEntity<>(mensaje("Faltan datos del usuario"), HttpStatus.BAD_REQUEST);
 		}
-		if (usuario == null) {
-			this.response.put("mensaje", "El usuario ".concat(user.concat(" no se encuentra en el sistema")));
-			return new ResponseEntity<Map<String, Object>>(this.response, HttpStatus.NOT_FOUND);
+		if (!username.matches("[A-Za-z0-9_.-]{3,30}")) {
+			return new ResponseEntity<>(mensaje("El usuario solo admite letras, números, punto, guion y guion bajo (3 a 30)"), HttpStatus.BAD_REQUEST);
 		}
-		this.response.put("mensaje", "Acceso concedido");
-		this.response.put("usuario", usuario);
-		return new ResponseEntity<Map<String, Object>>(this.response, HttpStatus.OK);
-	}
-
-	/**
-	 * Post create nuevo Usuario
-	 ***********************************************************************************************************************************/
-
-	@PostMapping("/usuario")
-	@ResponseStatus(HttpStatus.CREATED) // 201
-	public ResponseEntity<?> create(@RequestParam String username, @RequestParam String password,
-			@RequestParam String nombre, @RequestParam String email) {
-
-		Object respuesta;
-		HttpStatus status;
-
-		// Si la petición es incorrecta
-		if (username == null || password == null || email == null) {
-			respuesta = "Faltan datos del usuario";
-			status = HttpStatus.BAD_REQUEST;
-			return new ResponseEntity<>(respuesta, status);
+		if (password.length() < 6) {
+			return new ResponseEntity<>(mensaje("La contraseña necesita al menos 6 caracteres"), HttpStatus.BAD_REQUEST);
 		}
-
-		// Si el usuario no es valido
 		if (usuarioService.findByUsername(username) != null) {
-			respuesta = "El usuario ya existe";
-			status = HttpStatus.PRECONDITION_FAILED;
-			return new ResponseEntity<>(respuesta, status);
+			return new ResponseEntity<>(mensaje("El usuario ya existe"), HttpStatus.PRECONDITION_FAILED);
 		}
 
-		// Crea el usuario con los valores
 		Usuario usuario = new Usuario();
 		usuario.setUsername(username);
-		usuario.setPassword(password);
+		usuario.setPassword(Claves.cifrar(password));
 		usuario.setEmail(email);
-		usuario.setNombre(nombre);
+		usuario.setNombre(nombre == null || nombre.isBlank() ? username : nombre);
 		usuario.setCreateAt(new Date());
-		respuesta = usuarioService.save(usuario);
+		usuario.setRol("user");
+		Usuario creado = usuarioService.save(usuario);
 
-		// Si no se ha conseguido crear
-		if (respuesta == null) {
-			respuesta = "El usuario no se ha podido crear";
-			status = HttpStatus.INTERNAL_SERVER_ERROR;
-			return new ResponseEntity<>(respuesta, status);
-		}
-
-		// Si todo OK
-		status = HttpStatus.CREATED;
-		return new ResponseEntity<>(respuesta, status);
+		Sesion.abrir(req.getSession(true), creado);
+		return new ResponseEntity<>(creado, HttpStatus.CREATED);
 	}
-
-	/**
-	 * Put update Usuario
-	 ***********************************************************************************************************************************/
 
 	@PostMapping(value = "/usuario/{username}", consumes = MediaType.APPLICATION_JSON_VALUE)
-	@ResponseStatus(HttpStatus.CREATED) // 201
-	public ResponseEntity<?> update(@PathVariable String username, @RequestBody JsonMap datos) {
-		
-		Object respuesta;
-		HttpStatus status;
-
+	public ResponseEntity<?> update(@PathVariable String username, @RequestBody JsonMap datos, HttpSession s) {
+		Sesion.exigirDueno(s, username);
 		Usuario usuario = usuarioService.findByUsername(username);
-		
-		// Si el usuario no es valido
 		if (usuario == null) {
-			respuesta = "El usuario no existe";
-			status = HttpStatus.PRECONDITION_FAILED;
-			return new ResponseEntity<>(respuesta, status);
+			return new ResponseEntity<>(mensaje("El usuario no existe"), HttpStatus.NOT_FOUND);
 		}
-
-		// Crea el usuario con los valores
-		
-		if(datos.str("password") != null) {
-			usuario.setPassword(datos.str("password"));
+		String password = datos.str("password");
+		if (password != null && !password.isEmpty()) {
+			if (password.length() < 6) {
+				return new ResponseEntity<>(mensaje("La contraseña necesita al menos 6 caracteres"), HttpStatus.BAD_REQUEST);
+			}
+			usuario.setPassword(Claves.cifrar(password));
 		}
-		
-		if(datos.str("email") != null) {
-			usuario.setEmail(datos.str("email"));
-		}
-		
-		if(datos.str("nombre") != null) {
-			usuario.setNombre(datos.str("nombre"));
-		}
-		
-		respuesta = usuarioService.save(usuario);
-		
-		// Si no se ha conseguido guardar
-		if (respuesta == null) {
-			respuesta = "El usuario no se ha podido guardar";
-			status = HttpStatus.INTERNAL_SERVER_ERROR;
-			return new ResponseEntity<>(respuesta, status);
-		}
-
-		// Si todo OK
-		status = HttpStatus.CREATED;
-		return new ResponseEntity<>(respuesta, status);
+		if (datos.str("email") != null) usuario.setEmail(datos.str("email"));
+		if (datos.str("nombre") != null) usuario.setNombre(datos.str("nombre"));
+		return ResponseEntity.ok(usuarioService.save(usuario));
 	}
-
-	/**
-	 * Delete Usuario
-	 ***********************************************************************************************************************************/
 
 	@DeleteMapping("/usuario")
-	@ResponseStatus(HttpStatus.NO_CONTENT) // 204
-	public ResponseEntity<?> delete(@RequestParam String user) {
-		Map<String, Object> response = new HashMap<>();
-		try {
-			this.usuarioService.delete(user);
-		} catch (DataAccessException dae) {
-			response.put("mensaje", "Error al eliminar el usuario");
-			response.put("error", dae.getMessage().concat(" ").concat(dae.getMostSpecificCause().getMessage()));
-			return new ResponseEntity<Map<String, Object>>(response, HttpStatus.INTERNAL_SERVER_ERROR);
-		}
-		response.put("mensaje", "Usuario eliminado de la base de datos");
-		return new ResponseEntity<Map<String, Object>>(response, HttpStatus.OK);
+	public ResponseEntity<?> delete(@RequestParam String user, HttpServletRequest req) {
+		HttpSession s = req.getSession(false);
+		Sesion.exigirDueno(s, user);
+		boolean propio = user.equals(Sesion.usuario(s));
+		this.usuarioService.delete(user);
+		if (propio) s.invalidate();
+		return ResponseEntity.ok(mensaje("Usuario eliminado"));
 	}
-
-	/**************************************************************************************************************************************************/
-
 }

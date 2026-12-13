@@ -8,7 +8,6 @@ import java.util.zip.ZipOutputStream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,19 +18,23 @@ import com.alolorsus.collector.entity.Album;
 import com.alolorsus.collector.entity.Carta;
 import com.alolorsus.collector.service.AlbumService;
 import com.alolorsus.util.ScryfallService;
+import com.alolorsus.collector.seguridad.Sesion;
+
+import jakarta.servlet.http.HttpSession;
 
 @RestController
 @RequestMapping("/collector")
-@CrossOrigin(origins = { "*" })
 public class ZipController {
 	
 	@Autowired
 	private AlbumService albumService;
 	
 	@GetMapping("/album/zip/{id}")
-	public ResponseEntity<StreamingResponseBody> createZip (@PathVariable Integer id) {
+	public ResponseEntity<StreamingResponseBody> createZip (@PathVariable Integer id, HttpSession sesion) {
 		
 		Album album = albumService.getAlbum(id);
+		if (album == null) return ResponseEntity.notFound().build();
+		Sesion.exigirDueno(sesion, album.getUsuario().getUsername());
 		
 		List<String> url_list = new ArrayList<String>();
 		for (Carta carta : album.getCartas()) {
