@@ -8,14 +8,15 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-/** Toda la API /collector pide sesión salvo entrar, registrarse y consultar la sesión. */
+/** Toda la API /collector pide sesión salvo entrar, registrarse, consultar la sesión y ver lo compartido. */
 @Configuration
 public class GuardiaSesion implements WebMvcConfigurer, HandlerInterceptor {
 
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(this).addPathPatterns("/collector/**")
-				.excludePathPatterns("/collector/sesion", "/collector/sesion/**", "/collector/usuarios/login");
+				.excludePathPatterns("/collector/sesion", "/collector/sesion/**", "/collector/usuarios/login",
+						"/collector/publico/**");
 	}
 
 	@Override

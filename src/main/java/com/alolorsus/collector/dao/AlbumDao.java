@@ -23,6 +23,8 @@ public interface AlbumDao extends JpaRepository<Album, Integer>{
 	@Query("select a from albums a where a.usuario = ?1")
 	public Page<Album> findByUsuario(Usuario usuario, Pageable pageable);
 	
+	public Album findByEnlace(String enlace);
+
 	@Query("select count(a) from albums a where a.usuario = ?1")
 	public Integer countAlbumsByUsuario(Usuario usuario);
 	
