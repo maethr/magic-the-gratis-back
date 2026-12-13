@@ -37,6 +37,9 @@ public class Carta implements Serializable {
 	/** Nombre de la carta en inglés y oracle_id: permiten contar copias entre impresiones */
 	private String nombre;
 	private String oracleId;
+	/** Nota corta de la persona sobre esta carta en su mazo («entra por Atraxa», «cambiar por foil»). */
+	@Column(length = 140)
+	private String nota;
 	@jakarta.persistence.Temporal(jakarta.persistence.TemporalType.TIMESTAMP)
 	private java.util.Date fechaAlta;
 
@@ -92,4 +95,6 @@ public class Carta implements Serializable {
 		this.album = album;
 	}
 
+	public String getNota() { return nota; }
+	public void setNota(String nota) { this.nota = nota; }
 }

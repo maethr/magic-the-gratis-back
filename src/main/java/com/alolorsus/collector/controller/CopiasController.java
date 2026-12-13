@@ -152,7 +152,7 @@ public class CopiasController {
 		return cartas.save(nueva);
 	}
 
-	/** Cambia cantidad, acabado, estado, idioma, zona, impresión, o la mueve a otro álbum. Cantidad 0 la borra. */
+	/** Cambia cantidad, acabado, estado, idioma, zona, impresión o nota, o la mueve a otro álbum. Cantidad 0 la borra. */
 	@PatchMapping("/carta/{id}")
 	@Transactional
 	public ResponseEntity<?> editar(@PathVariable Integer id, @RequestBody Map<String, Object> d, HttpSession s) {
@@ -183,6 +183,11 @@ public class CopiasController {
 				return ResponseEntity.ok(sumar(c.getAlbum(), parte));
 			}
 			c.setZona(v);
+		}
+		if (d.containsKey("nota")) {
+			Object n = d.get("nota");
+			String nota = n instanceof String t ? t.strip().replaceAll("\\s+", " ") : "";
+			c.setNota(nota.isEmpty() ? null : nota.substring(0, Math.min(140, nota.length())));
 		}
 		if ((v = texto(d, "nombre")) != null && c.getNombre() == null) c.setNombre(v);
 		if ((v = texto(d, "oracleId")) != null && c.getOracleId() == null) c.setOracleId(v);
