@@ -12,7 +12,7 @@ import com.alolorsus.collector.entity.Carta;
 @Repository
 public interface CartaDao extends JpaRepository<Carta, Integer>{
 	
-	@Query("select c from cartas c where album = ?1")
+	@Query("select c from cartas c where c.album = ?1")
 	public Page<Carta> findByAlbum(Album album, Pageable pagina);
 	
 }

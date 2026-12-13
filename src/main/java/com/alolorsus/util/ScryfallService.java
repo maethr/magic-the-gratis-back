@@ -14,6 +14,12 @@ public class ScryfallService {
 	
 	private static HttpHeaders headers = new HttpHeaders();
 
+	static {
+		// Scryfall exige User-Agent y Accept en todas las peticiones
+		headers.set(HttpHeaders.USER_AGENT, "MagicTheGratis/1.0");
+		headers.set(HttpHeaders.ACCEPT, "application/json;q=0.9,*/*;q=0.8");
+	}
+
 	
 	public static Map<String, String> getImagenesCarta (String scryfallId) {
 		

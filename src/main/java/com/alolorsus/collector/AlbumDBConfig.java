@@ -54,8 +54,7 @@ public class AlbumDBConfig {
 		em.setJpaVendorAdapter(vendorAdapter);
 		HashMap<String, Object> properties = new HashMap<>();
 		
-		properties.put("hibernate.hbm2ddl.auto", env.getProperty("spring.jpa.hibernate.ddl-auto"));
-		properties.put("hibernate.dialect", env.getProperty("spring.jpa.database-platform"));
+		properties.put("hibernate.hbm2ddl.auto", env.getProperty("spring.album.ddl-auto"));
 		em.setJpaPropertyMap(properties);
 
 		return em;

@@ -14,16 +14,16 @@ import com.alolorsus.collector.entity.Usuario;
 @Repository
 public interface AlbumDao extends JpaRepository<Album, Integer>{
 
-	@Query("select a from albums a where nombre like ?1")
+	@Query("select a from albums a where a.nombre like ?1")
 	public Album findByNombre (String nombre);
 	
-	@Query("select a from albums a where usuario like ?1")
+	@Query("select a from albums a where a.usuario = ?1")
 	public List<Album> findByUsuario(Usuario usuario);
 	
-	@Query("select a from albums a where usuario like ?1")
+	@Query("select a from albums a where a.usuario = ?1")
 	public Page<Album> findByUsuario(Usuario usuario, Pageable pageable);
 	
-	@Query("select count(a) from albums a where usuario like ?1")
+	@Query("select count(a) from albums a where a.usuario = ?1")
 	public Integer countAlbumsByUsuario(Usuario usuario);
 	
 }

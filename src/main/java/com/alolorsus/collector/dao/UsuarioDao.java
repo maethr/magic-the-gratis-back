@@ -11,7 +11,7 @@ import com.alolorsus.collector.entity.Usuario;
 @Repository
 public interface UsuarioDao extends CrudRepository<Usuario, String>{
 
-	@Query("select u from usuarios u where username=?1 and password=?2")
+	@Query("select u from usuarios u where u.username = ?1 and u.password = ?2")
 	public Usuario findByUsernameAndPassword(String username, String password);
 
 	@Query("select u from usuarios u")

@@ -1,40 +1,45 @@
-## Album-Collector Back-end
+## Magic the Gratis · Back-end
 
-Manual de despliegue del back-end de Album Collector.
+Back-end de Album Collector en **Spring Boot 4.2** con **Java 25** y MariaDB.
 
+### Requisitos
 
+- JDK 25.
+- MariaDB (o MySQL) con dos bases de datos:
+  - `collector`: usuarios, álbumes y cartas guardadas. Las tablas se crean solas al arrancar.
+  - `mtgjson`: catálogo de cartas, solo lectura. Es la tabla `cards` de [MTGJSON](https://mtgjson.com/) (`AllPrintings.sql`) con estas columnas: `id`, `name`, `manaCost`, `convertedManaCost`, `colors`, `text`, `rarity`, `scryfallId`, `scryfallIllustrationId`, `scryfallOracleId`, `setCode`. En el MTGJSON actual los identificadores de Scryfall están en `cardIdentifiers` y `convertedManaCost` se llama `manaValue`, así que hay que construir la tabla con un `JOIN` entre `cards` y `cardIdentifiers` por `uuid`.
 
-### 1. Clonar el repositorio
+### Configuración
 
-Nos dirigimos a la carpeta en la que queramos instalar el back-end de Album Collector, y clonamos el repositorio.
+Por variables de entorno (con valores por defecto en `application.properties`):
 
-````
-git clone https://github.com/admorsus/AlbumCollector-Back
-````
+| Variable | Por defecto |
+|---|---|
+| `MAGIC_DB_URL` | `jdbc:mariadb://localhost:3306` |
+| `MAGIC_DB_USER` | `admin` |
+| `MAGIC_DB_PASSWORD` | `admin` |
+| `MAGIC_BACK_PORT` | `8080` |
 
+### Arrancar
 
+```
+./mvnw spring-boot:run
+```
 
-### 2. Instalar las dependencias
+O compilar y lanzar el jar:
 
-Abrimos Eclipse, nos dirigimos a Eclipse Marketplace, e instalamos Spring Tools 4.
+```
+./mvnw -DskipTests package
+java -jar target/AlbumCollector-0.0.1-SNAPSHOT.jar
+```
 
+### Notas de la actualización (2026)
 
-
-### 3. Importar repositorio en Eclipse
-
-Desde el menú _Importar proyectos desde el Sistema de Archivos_, seleccionamos la ruta de AlbumCollector-Back.
-
-Debemos esperar a que se importen todas las dependencias y termine de compilar el proyecto.
-
-En caso de que no se encuentre la API de validación de Java, entrar en el menú de _Project Set-up_, e importar desde ahí, en el _Classpath_, el archivo `validation-api-2.0.1.Final` ... click [aquí](https://repo1.maven.org/maven2/javax/validation/validation-api/2.0.1.Final/validation-api-2.0.1.Final.jar) para descargar.
-
-
-
-### 4. Lanzar la aplicación
-
-Abriendo el menú contextual del proyecto en eclipse, lanzamos el programa como una aplicación de Spring Boot.
-
-
+- Spring Boot 2.4 → 4.2, Java 16 → 25, `javax.*` → `jakarta.*`.
+- Conector de MySQL cambiado por el de MariaDB; el dialecto de Hibernate se detecta solo.
+- Consultas JPQL ajustadas para Hibernate 7 (comparar entidades con `=` y no con `like`).
+- Quitadas las dependencias de OAuth2/JWT, que no se usaban.
+- Las peticiones a Scryfall llevan `User-Agent` y `Accept`, que Scryfall exige.
 
 ## Copyright
 
