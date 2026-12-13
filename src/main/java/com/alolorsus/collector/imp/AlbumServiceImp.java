@@ -78,8 +78,12 @@ public class AlbumServiceImp implements AlbumService {
 	}
 
 	@Override
+	@org.springframework.transaction.annotation.Transactional
 	public void eliminarAlbum(Integer album_id) {
-		albumDao.deleteById(album_id);
+		Album album = albumDao.findById(album_id).orElse(null);
+		if (album == null) return;
+		cartaDao.deleteAll(cartaDao.findAllByAlbum(album));
+		albumDao.delete(album);
 	}
 
 	@Override

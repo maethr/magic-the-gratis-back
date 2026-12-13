@@ -40,6 +40,37 @@ public class Album implements Serializable {
 	@JsonManagedReference
 	private Usuario usuario;
 
+	/** album, deseos o mazo */
+	private String tipo;
+	/** Solo mazos: standard, pioneer, modern, legacy, vintage, pauper, commander, brawl, limitado, libre */
+	private String formato;
+	/** scryfallId de la carta de portada */
+	private String portada;
+	@jakarta.persistence.Column(length = 600)
+	private String descripcion;
+	private Boolean publico;
+	/** Identificador público para compartir por enlace */
+	@jakarta.persistence.Column(unique = true)
+	private String enlace;
+
+	public String getTipo() { return tipo == null ? "album" : tipo; }
+	public void setTipo(String tipo) { this.tipo = tipo; }
+	public String getFormato() { return formato; }
+	public void setFormato(String formato) { this.formato = formato; }
+	public String getPortada() { return portada; }
+	public void setPortada(String portada) { this.portada = portada; }
+	public String getDescripcion() { return descripcion; }
+	public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+	public boolean isPublico() { return Boolean.TRUE.equals(publico); }
+	public void setPublico(Boolean publico) { this.publico = publico; }
+	public String getEnlace() { return enlace; }
+	public void setEnlace(String enlace) { this.enlace = enlace; }
+
+	/** Número total de copias del álbum. */
+	public int getNumCartas() {
+		return cartas == null ? 0 : cartas.stream().mapToInt(Carta::getCantidad).sum();
+	}
+
 	// Getters y Setters
 
 	public Usuario getUsuario() {

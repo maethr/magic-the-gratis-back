@@ -24,6 +24,22 @@ public class Carta implements Serializable {
 	@Column(name = "scryfallId")
 	private String scryfallId;
 	
+	/** Copias iguales (misma impresión, acabado, estado, idioma y zona). */
+	private Integer cantidad;
+	/** normal, foil o etched */
+	private String acabado;
+	/** MT, NM, EX, GD, LP, PL, PO (escala de Cardmarket) */
+	private String estado;
+	/** Código de idioma de Scryfall: en, es, fr, de, it, pt, ja, ko, ru, zhs, zht */
+	private String idioma;
+	/** Solo en mazos: principal, banquillo, comandante, companero */
+	private String zona;
+	/** Nombre de la carta en inglés y oracle_id: permiten contar copias entre impresiones */
+	private String nombre;
+	private String oracleId;
+	@jakarta.persistence.Temporal(jakarta.persistence.TemporalType.TIMESTAMP)
+	private java.util.Date fechaAlta;
+
 	@ManyToOne
 	@JsonManagedReference
 	@JsonIdentityReference(alwaysAsId = true)
@@ -49,6 +65,24 @@ public class Carta implements Serializable {
 	public void setScryfallId(String scryfallId) {
 		this.scryfallId = scryfallId;
 	}
+
+	public int getCantidad() { return cantidad == null || cantidad < 1 ? 1 : cantidad; }
+	public void setCantidad(Integer cantidad) { this.cantidad = cantidad; }
+	public String getAcabado() { return acabado == null ? "normal" : acabado; }
+	public void setAcabado(String acabado) { this.acabado = acabado; }
+	public String getEstado() { return estado == null ? "NM" : estado; }
+	public void setEstado(String estado) { this.estado = estado; }
+	public String getIdioma() { return idioma == null ? "en" : idioma; }
+	public void setIdioma(String idioma) { this.idioma = idioma; }
+	public String getZona() { return zona == null ? "principal" : zona; }
+	public void setZona(String zona) { this.zona = zona; }
+	public String getNombre() { return nombre; }
+	public void setNombre(String nombre) { this.nombre = nombre; }
+	public String getOracleId() { return oracleId; }
+	public void setOracleId(String oracleId) { this.oracleId = oracleId; }
+	public java.util.Date getFechaAlta() { return fechaAlta; }
+	public void setFechaAlta(java.util.Date fechaAlta) { this.fechaAlta = fechaAlta; }
+	public Integer getAlbumId() { return album == null ? null : album.getId(); }
 
 	public Album getAlbum() {
 		return album;
