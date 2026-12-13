@@ -27,7 +27,7 @@ public class MtgDBServiceImp implements MtgDBService {
 			pagina = 0;
 		if (size == null)
 			size = cartasPorBusqueda;
-		Pageable pag = PageRequest.of(pagina, size);
+		Pageable pag = PageRequest.of(Math.max(0, pagina), Math.max(1, Math.min(size, 60)));
 		return dao.findByNameGroupByOracle(nombre, pag);
 	}
 
@@ -53,7 +53,7 @@ public class MtgDBServiceImp implements MtgDBService {
 			pagina = 0;
 		if (size == null)
 			size = cartasPorBusqueda;
-		Pageable pag = PageRequest.of(pagina, size);
+		Pageable pag = PageRequest.of(Math.max(0, pagina), Math.max(1, Math.min(size, 60)));
 		return dao.findByNameGroupByIllustration(nombre, pag);
 	}
 
@@ -63,7 +63,7 @@ public class MtgDBServiceImp implements MtgDBService {
 			pagina = 0;
 		if (size == null)
 			size = cartasPorBusqueda;
-		Pageable pag = PageRequest.of(pagina, size);
+		Pageable pag = PageRequest.of(Math.max(0, pagina), Math.max(1, Math.min(size, 60)));
 		return dao.findByNameGroupById(nombre, pag);
 	}
 

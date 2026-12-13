@@ -121,7 +121,9 @@ public class CopiasController {
 
 	private Carta desdeDatos(Map<String, Object> d) {
 		Carta c = new Carta();
-		c.setScryfallId(texto(d, "scryfallId"));
+		String sid = texto(d, "scryfallId");
+		// Solo ids de Scryfall de verdad: luego se usan para pedir la carta a su API
+		c.setScryfallId(sid != null && sid.matches("[0-9a-f-]{36}") ? sid : null);
 		Integer cant = numero(d, "cantidad");
 		c.setCantidad(cant == null ? 1 : Math.max(1, Math.min(cant, 999)));
 		String acabado = texto(d, "acabado");
@@ -132,8 +134,10 @@ public class CopiasController {
 		c.setIdioma(idioma != null && idioma.matches("[a-z]{2,3}") ? idioma : "en");
 		String zona = texto(d, "zona");
 		c.setZona(en(ZONAS, zona) ? zona : "principal");
-		c.setNombre(texto(d, "nombre"));
-		c.setOracleId(texto(d, "oracleId"));
+		String nombre = texto(d, "nombre");
+		c.setNombre(nombre == null ? null : nombre.substring(0, Math.min(200, nombre.length())));
+		String oracle = texto(d, "oracleId");
+		c.setOracleId(oracle != null && oracle.matches("[0-9a-f-]{36}") ? oracle : null);
 		return c;
 	}
 
@@ -189,8 +193,8 @@ public class CopiasController {
 			String nota = n instanceof String t ? t.strip().replaceAll("\\s+", " ") : "";
 			c.setNota(nota.isEmpty() ? null : nota.substring(0, Math.min(140, nota.length())));
 		}
-		if ((v = texto(d, "nombre")) != null && c.getNombre() == null) c.setNombre(v);
-		if ((v = texto(d, "oracleId")) != null && c.getOracleId() == null) c.setOracleId(v);
+		if ((v = texto(d, "nombre")) != null && c.getNombre() == null) c.setNombre(v.substring(0, Math.min(200, v.length())));
+		if ((v = texto(d, "oracleId")) != null && c.getOracleId() == null && v.matches("[0-9a-f-]{36}")) c.setOracleId(v);
 
 		// Cambiar la impresión (el arte): de todas las copias o solo de «separar» de ellas
 		String impresion = texto(d, "impresion");
@@ -236,7 +240,11 @@ public class CopiasController {
 		Album a = propio(id, s);
 		String v;
 		if ((v = texto(d, "nombre")) != null && !v.isBlank()) a.setNombre(v.length() > 80 ? v.substring(0, 80) : v);
-		if (d.containsKey("portada")) a.setPortada(texto(d, "portada"));
+		if (d.containsKey("portada")) {
+			// La portada es el id de Scryfall de una carta; cualquier otra cosa se descarta
+			String portada = texto(d, "portada");
+			a.setPortada(portada != null && portada.matches("[0-9a-f-]{36}") ? portada : null);
+		}
 		if (d.containsKey("descripcion")) {
 			v = texto(d, "descripcion");
 			a.setDescripcion(v != null && v.length() > 600 ? v.substring(0, 600) : v);
@@ -264,7 +272,8 @@ public class CopiasController {
 		a.setTipo(en(TIPOS, tipo) ? tipo : "album");
 		String formato = texto(d, "formato");
 		if ("mazo".equals(a.getTipo())) a.setFormato(en(FORMATOS, formato) ? formato : "libre");
-		a.setDescripcion(texto(d, "descripcion"));
+		String descripcion = texto(d, "descripcion");
+		a.setDescripcion(descripcion == null ? null : descripcion.substring(0, Math.min(600, descripcion.length())));
 		return new ResponseEntity<>(albums.save(a), HttpStatus.CREATED);
 	}
 

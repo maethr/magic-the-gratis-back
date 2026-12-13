@@ -36,6 +36,19 @@ public class UsuarioController {
 	@Autowired
 	private UsuarioService usuarioService;
 
+	/** Las preferencias se guardan tal cual: tienen que ser un objeto JSON de verdad. */
+	private static boolean esObjetoJson(String texto) {
+		try {
+			return new tools.jackson.databind.ObjectMapper().readTree(texto).isObject();
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
+	static boolean correoValido(String email) {
+		return email != null && email.length() <= 254 && email.matches("[^@\\s<>\"']+@[^@\\s<>\"']+\\.[^@\\s<>\"']+");
+	}
+
 	private static Map<String, Object> mensaje(String texto) {
 		Map<String, Object> m = new HashMap<>();
 		m.put("mensaje", texto);
@@ -44,14 +57,31 @@ public class UsuarioController {
 
 	/* ---------- Sesión ---------- */
 
+	/** Fallos seguidos por usuario: a los 5, la cuenta no admite más intentos durante 15 minutos. */
+	private static final Map<String, long[]> FALLOS = new java.util.concurrent.ConcurrentHashMap<>();
+	private static final int MAX_FALLOS = 5;
+	private static final long BLOQUEO_MS = 15 * 60_000;
+	/** Hash con el que se compara si el usuario no existe, para que tarde lo mismo y no delate qué usuarios hay. */
+	private static final String HASH_FICTICIO = Claves.cifrar(java.util.UUID.randomUUID().toString());
+
 	@PostMapping(value = "/usuarios/login", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<?> login(@RequestBody JsonMap datos, HttpServletRequest req) {
 		String user = datos.str("username");
 		String pass = datos.str("password");
+		String clave = user == null ? "" : user.toLowerCase();
+		long[] f = FALLOS.get(clave);
+		if (f != null && f[0] >= MAX_FALLOS && System.currentTimeMillis() - f[1] < BLOQUEO_MS) {
+			return new ResponseEntity<>(mensaje("Demasiados intentos fallidos. Espera 15 minutos y vuelve a probar."), HttpStatus.TOO_MANY_REQUESTS);
+		}
 		Usuario usuario = user == null ? null : usuarioService.findByUsername(user);
-		if (usuario == null || pass == null || !Claves.coincide(pass, usuario.getPassword())) {
+		boolean ok = pass != null && Claves.coincide(pass, usuario == null ? HASH_FICTICIO : usuario.getPassword()) && usuario != null;
+		if (!ok) {
+			if (FALLOS.size() > 50_000) FALLOS.clear();
+			FALLOS.compute(clave, (k, v) -> v == null || System.currentTimeMillis() - v[1] >= BLOQUEO_MS
+					? new long[] { 1, System.currentTimeMillis() } : new long[] { v[0] + 1, System.currentTimeMillis() });
 			return new ResponseEntity<>(mensaje("Usuario o contraseña incorrectos"), HttpStatus.UNAUTHORIZED);
 		}
+		FALLOS.remove(clave);
 		// Sesión nueva para evitar fijación de sesión
 		HttpSession vieja = req.getSession(false);
 		if (vieja != null) vieja.invalidate();
@@ -62,8 +92,9 @@ public class UsuarioController {
 	}
 
 	@GetMapping("/sesion")
-	public ResponseEntity<?> sesion(HttpSession s) {
-		String u = Sesion.usuario(s);
+	public ResponseEntity<?> sesion(HttpServletRequest req) {
+		// getSession(false): consultar no crea una sesión anónima (evita llenar la memoria de sesiones vacías)
+		String u = Sesion.usuario(req.getSession(false));
 		Map<String, Object> r = new HashMap<>();
 		r.put("usuario", u == null ? null : usuarioService.findByUsername(u));
 		return ResponseEntity.ok(r);
@@ -114,8 +145,14 @@ public class UsuarioController {
 		if (!username.matches("[A-Za-z0-9_.-]{3,30}")) {
 			return new ResponseEntity<>(mensaje("El usuario solo admite letras, números, punto, guion y guion bajo (3 a 30)"), HttpStatus.BAD_REQUEST);
 		}
-		if (password.length() < 6) {
+		if (password.length() < 6 || password.length() > 200) {
 			return new ResponseEntity<>(mensaje("La contraseña necesita al menos 6 caracteres"), HttpStatus.BAD_REQUEST);
+		}
+		if (!correoValido(email)) {
+			return new ResponseEntity<>(mensaje("Escribe un correo válido"), HttpStatus.BAD_REQUEST);
+		}
+		if (nombre != null && nombre.length() > 80) {
+			return new ResponseEntity<>(mensaje("El nombre admite como mucho 80 caracteres"), HttpStatus.BAD_REQUEST);
 		}
 		if (usuarioService.findByUsername(username) != null) {
 			return new ResponseEntity<>(mensaje("El usuario ya existe"), HttpStatus.PRECONDITION_FAILED);
@@ -130,6 +167,9 @@ public class UsuarioController {
 		usuario.setRol("user");
 		Usuario creado = usuarioService.save(usuario);
 
+		// Sesión nueva para evitar fijación de sesión (igual que al entrar)
+		HttpSession vieja = req.getSession(false);
+		if (vieja != null) vieja.invalidate();
 		Sesion.abrir(req.getSession(true), creado);
 		return new ResponseEntity<>(creado, HttpStatus.CREATED);
 	}
@@ -157,12 +197,20 @@ public class UsuarioController {
 			usuario.setPassword(Claves.cifrar(password));
 			usuario.setSinClave(false);
 		}
-		if (datos.str("email") != null) usuario.setEmail(datos.str("email"));
-		if (datos.str("nombre") != null) usuario.setNombre(datos.str("nombre"));
+		String email = datos.str("email");
+		if (email != null) {
+			if (!correoValido(email)) return new ResponseEntity<>(mensaje("Escribe un correo válido"), HttpStatus.BAD_REQUEST);
+			usuario.setEmail(email);
+		}
+		String nombre = datos.str("nombre");
+		if (nombre != null) {
+			if (nombre.isBlank() || nombre.length() > 80) return new ResponseEntity<>(mensaje("El nombre tiene que tener entre 1 y 80 caracteres"), HttpStatus.BAD_REQUEST);
+			usuario.setNombre(nombre);
+		}
 		String avatar = datos.str("avatar");
 		if (avatar != null) usuario.setAvatar(avatar.matches("[0-9a-f-]{36}") ? avatar : null);
 		String prefs = datos.str("preferencias");
-		if (prefs != null && prefs.length() <= 4000 && prefs.startsWith("{")) usuario.setPreferencias(prefs);
+		if (prefs != null && prefs.length() <= 4000 && esObjetoJson(prefs)) usuario.setPreferencias(prefs);
 		return ResponseEntity.ok(usuarioService.save(usuario));
 	}
 
@@ -170,17 +218,6 @@ public class UsuarioController {
 	private com.alolorsus.collector.dao.AlbumDao albumDao;
 	@Autowired
 	private com.alolorsus.collector.dao.CartaDao cartaDao;
-
-	@DeleteMapping("/usuario")
-	@org.springframework.transaction.annotation.Transactional("albumTransactionManager")
-	public ResponseEntity<?> delete(@RequestParam String user, HttpServletRequest req) {
-		HttpSession s = req.getSession(false);
-		Sesion.exigirDueno(s, user);
-		borrarTodo(user);
-		boolean propio = user.equals(Sesion.usuario(s));
-		if (propio) s.invalidate();
-		return ResponseEntity.ok(mensaje("Usuario eliminado"));
-	}
 
 	/**
 	 * Borrar tu propia cuenta con todo lo que guarda: álbumes, mazos, listas y copias.

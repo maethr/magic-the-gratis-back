@@ -42,7 +42,7 @@ public class AlbumServiceImp implements AlbumService {
 			pagina = 0;
 		if (size == null)
 			size = cartasPorPagina;
-		Pageable pag = PageRequest.of(pagina, size);
+		Pageable pag = PageRequest.of(Math.max(0, pagina), Math.max(1, Math.min(size, 100)));
 		return cartaDao.findByAlbum(album, pag);
 	}
 

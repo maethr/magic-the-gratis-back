@@ -6,11 +6,12 @@ import java.util.LinkedHashMap;
 public class JsonMap extends LinkedHashMap {
 	
 	public JsonMap json(String key) {
-		return (JsonMap) super.get(key);
+		return super.get(key) instanceof JsonMap j ? j : null;
 	}
 	
+	/** El valor como texto, o null si falta o no es texto (un número o una lista no rompen la petición). */
 	public String str(String key) {
-		return (String) super.get(key);
+		return super.get(key) instanceof String s ? s : null;
 	}
 	
 	private static final long serialVersionUID = 1L;

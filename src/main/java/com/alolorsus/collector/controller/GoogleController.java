@@ -100,11 +100,16 @@ public class GoogleController {
 
 		Usuario u = usuarios.findByGoogleId(sub);
 		if (u == null && email != null && verificado) {
-			// Misma persona que ya tenía cuenta con ese correo verificado: se enlaza
-			u = usuarios.findFirstByEmailIgnoreCase(email);
-			if (u != null) {
-				u.setGoogleId(sub);
-				u = usuarios.save(u);
+			Usuario mismoCorreo = usuarios.findFirstByEmailIgnoreCase(email);
+			if (mismoCorreo != null && mismoCorreo.isTieneClave()) {
+				// El correo de una cuenta con contraseña no está verificado: enlazarla dejaría que quien la
+				// creó con un correo ajeno entrase en lo que guarde la víctima. Se pide entrar con la contraseña.
+				return new ResponseEntity<>(mensaje("Ya hay una cuenta con este correo. Entra con tu usuario y contraseña."), HttpStatus.CONFLICT);
+			}
+			if (mismoCorreo != null) {
+				// Cuenta creada antes con Google (sin contraseña) y el mismo correo verificado: es la misma persona
+				mismoCorreo.setGoogleId(sub);
+				u = usuarios.save(mismoCorreo);
 			}
 		}
 		if (u == null) {
