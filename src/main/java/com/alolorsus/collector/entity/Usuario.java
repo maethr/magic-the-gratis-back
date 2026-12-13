@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.Date;
 import java.util.List;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
@@ -38,6 +39,19 @@ public class Usuario implements Serializable {
 	private List<Album> albumes;
 	
 	private String rol;
+
+	/** Carta elegida como avatar: id de Scryfall. */
+	@Column(length = 40)
+	private String avatar;
+
+	/** Preferencias de la interfaz en JSON (orden de estantes, densidad, idioma de búsqueda…). */
+	@Column(length = 4000)
+	private String preferencias;
+
+	public String getAvatar() { return avatar; }
+	public void setAvatar(String avatar) { this.avatar = avatar; }
+	public String getPreferencias() { return preferencias; }
+	public void setPreferencias(String preferencias) { this.preferencias = preferencias; }
 	
 	
 	// Getters y Setters

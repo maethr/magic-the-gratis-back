@@ -150,6 +150,10 @@ public class UsuarioController {
 		}
 		if (datos.str("email") != null) usuario.setEmail(datos.str("email"));
 		if (datos.str("nombre") != null) usuario.setNombre(datos.str("nombre"));
+		String avatar = datos.str("avatar");
+		if (avatar != null) usuario.setAvatar(avatar.matches("[0-9a-f-]{36}") ? avatar : null);
+		String prefs = datos.str("preferencias");
+		if (prefs != null && prefs.length() <= 4000 && prefs.startsWith("{")) usuario.setPreferencias(prefs);
 		return ResponseEntity.ok(usuarioService.save(usuario));
 	}
 
