@@ -145,8 +145,8 @@ public class UsuarioController {
 		if (!username.matches("[A-Za-z0-9_.-]{3,30}")) {
 			return new ResponseEntity<>(mensaje("El usuario solo admite letras, números, punto, guion y guion bajo (3 a 30)"), HttpStatus.BAD_REQUEST);
 		}
-		if (password.length() < 6 || password.length() > 200) {
-			return new ResponseEntity<>(mensaje("La contraseña necesita al menos 6 caracteres"), HttpStatus.BAD_REQUEST);
+		if (password.length() < 8 || password.length() > 200) {
+			return new ResponseEntity<>(mensaje("La contraseña necesita al menos 8 caracteres"), HttpStatus.BAD_REQUEST);
 		}
 		if (!correoValido(email)) {
 			return new ResponseEntity<>(mensaje("Escribe un correo válido"), HttpStatus.BAD_REQUEST);
@@ -183,8 +183,8 @@ public class UsuarioController {
 		}
 		String password = datos.str("password");
 		if (password != null && !password.isEmpty()) {
-			if (password.length() < 6) {
-				return new ResponseEntity<>(mensaje("La contraseña necesita al menos 6 caracteres"), HttpStatus.BAD_REQUEST);
+			if (password.length() < 8) {
+				return new ResponseEntity<>(mensaje("La contraseña necesita al menos 8 caracteres"), HttpStatus.BAD_REQUEST);
 			}
 			// Cambiar la propia contraseña exige la actual (salvo cuentas de Google que aún no tienen)
 			boolean propia = username.equals(Sesion.usuario(s));
