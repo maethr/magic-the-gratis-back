@@ -123,7 +123,7 @@ public class CopiasController {
 		Carta c = new Carta();
 		String sid = texto(d, "scryfallId");
 		// Solo ids de Scryfall de verdad: luego se usan para pedir la carta a su API
-		c.setScryfallId(sid != null && sid.matches("[0-9a-f-]{36}") ? sid : null);
+		c.setScryfallId(com.alolorsus.collector.seguridad.Ids.esUuid(sid) ? sid : null);
 		Integer cant = numero(d, "cantidad");
 		c.setCantidad(cant == null ? 1 : Math.max(1, Math.min(cant, 999)));
 		String acabado = texto(d, "acabado");
@@ -137,7 +137,7 @@ public class CopiasController {
 		String nombre = texto(d, "nombre");
 		c.setNombre(nombre == null ? null : nombre.substring(0, Math.min(200, nombre.length())));
 		String oracle = texto(d, "oracleId");
-		c.setOracleId(oracle != null && oracle.matches("[0-9a-f-]{36}") ? oracle : null);
+		c.setOracleId(com.alolorsus.collector.seguridad.Ids.esUuid(oracle) ? oracle : null);
 		return c;
 	}
 
@@ -194,11 +194,11 @@ public class CopiasController {
 			c.setNota(nota.isEmpty() ? null : nota.substring(0, Math.min(140, nota.length())));
 		}
 		if ((v = texto(d, "nombre")) != null && c.getNombre() == null) c.setNombre(v.substring(0, Math.min(200, v.length())));
-		if ((v = texto(d, "oracleId")) != null && c.getOracleId() == null && v.matches("[0-9a-f-]{36}")) c.setOracleId(v);
+		if ((v = texto(d, "oracleId")) != null && c.getOracleId() == null && com.alolorsus.collector.seguridad.Ids.esUuid(v)) c.setOracleId(v);
 
 		// Cambiar la impresión (el arte): de todas las copias o solo de «separar» de ellas
 		String impresion = texto(d, "impresion");
-		if (impresion != null && impresion.matches("[0-9a-f-]{36}") && !impresion.equals(c.getScryfallId())) {
+		if (com.alolorsus.collector.seguridad.Ids.esUuid(impresion) && !impresion.equals(c.getScryfallId())) {
 			Integer separar = numero(d, "separar");
 			int n = separar != null && separar > 0 && separar < c.getCantidad() ? separar : c.getCantidad();
 			Carta otra = new Carta();
@@ -243,7 +243,7 @@ public class CopiasController {
 		if (d.containsKey("portada")) {
 			// La portada es el id de Scryfall de una carta; cualquier otra cosa se descarta
 			String portada = texto(d, "portada");
-			a.setPortada(portada != null && portada.matches("[0-9a-f-]{36}") ? portada : null);
+			a.setPortada(com.alolorsus.collector.seguridad.Ids.esUuid(portada) ? portada : null);
 		}
 		if (d.containsKey("descripcion")) {
 			v = texto(d, "descripcion");

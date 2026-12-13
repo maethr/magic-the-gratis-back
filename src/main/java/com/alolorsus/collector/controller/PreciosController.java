@@ -101,7 +101,7 @@ public class PreciosController {
 	/** Precios guardados de una impresión (hasta un año). Respuesta: [{ fecha, eur, eurFoil, eurEtched }] */
 	@GetMapping("/precios/{scryfallId}")
 	public List<Map<String, Object>> deCarta(@PathVariable String scryfallId) {
-		if (!scryfallId.matches("[0-9a-f-]{36}")) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		if (!com.alolorsus.collector.seguridad.Ids.esUuid(scryfallId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		List<Map<String, Object>> r = new ArrayList<>();
 		for (PrecioDia p : precios.deCarta(scryfallId, LocalDate.now().minusDays(365))) {
 			Map<String, Object> m = new HashMap<>();
