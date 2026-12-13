@@ -170,7 +170,20 @@ public class CopiasController {
 		if ((v = texto(d, "acabado")) != null && en(ACABADOS, v)) c.setAcabado(v);
 		if ((v = texto(d, "estado")) != null && en(ESTADOS, v)) c.setEstado(v);
 		if ((v = texto(d, "idioma")) != null && v.matches("[a-z]{2,3}")) c.setIdioma(v);
-		if ((v = texto(d, "zona")) != null && en(ZONAS, v)) c.setZona(v);
+		if ((v = texto(d, "zona")) != null && en(ZONAS, v) && !v.equals(c.getZona()) && texto(d, "impresion") == null) {
+			// Mover solo algunas copias a otra zona (p. ej. 1 de 4 al banquillo)
+			Integer separar = numero(d, "separar");
+			if (separar != null && separar > 0 && separar < c.getCantidad()) {
+				c.setCantidad(c.getCantidad() - separar);
+				cartas.save(c);
+				Carta parte = new Carta();
+				parte.setScryfallId(c.getScryfallId()); parte.setCantidad(separar); parte.setAcabado(c.getAcabado());
+				parte.setEstado(c.getEstado()); parte.setIdioma(c.getIdioma()); parte.setZona(v);
+				parte.setNombre(c.getNombre()); parte.setOracleId(c.getOracleId());
+				return ResponseEntity.ok(sumar(c.getAlbum(), parte));
+			}
+			c.setZona(v);
+		}
 		if ((v = texto(d, "nombre")) != null && c.getNombre() == null) c.setNombre(v);
 		if ((v = texto(d, "oracleId")) != null && c.getOracleId() == null) c.setOracleId(v);
 

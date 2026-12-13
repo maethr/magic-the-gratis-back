@@ -166,13 +166,53 @@ public class UsuarioController {
 		return ResponseEntity.ok(usuarioService.save(usuario));
 	}
 
+	@Autowired
+	private com.alolorsus.collector.dao.AlbumDao albumDao;
+	@Autowired
+	private com.alolorsus.collector.dao.CartaDao cartaDao;
+
 	@DeleteMapping("/usuario")
+	@org.springframework.transaction.annotation.Transactional("albumTransactionManager")
 	public ResponseEntity<?> delete(@RequestParam String user, HttpServletRequest req) {
 		HttpSession s = req.getSession(false);
 		Sesion.exigirDueno(s, user);
+		borrarTodo(user);
 		boolean propio = user.equals(Sesion.usuario(s));
-		this.usuarioService.delete(user);
 		if (propio) s.invalidate();
 		return ResponseEntity.ok(mensaje("Usuario eliminado"));
+	}
+
+	/**
+	 * Borrar tu propia cuenta con todo lo que guarda: álbumes, mazos, listas y copias.
+	 * Pide la contraseña (o, en cuentas de Google sin contraseña, escribir el nombre de usuario).
+	 */
+	@PostMapping(value = "/usuario/{username}/borrar", consumes = MediaType.APPLICATION_JSON_VALUE)
+	@org.springframework.transaction.annotation.Transactional("albumTransactionManager")
+	public ResponseEntity<?> borrarCuenta(@PathVariable String username, @RequestBody JsonMap datos, HttpServletRequest req) {
+		HttpSession s = req.getSession(false);
+		if (s == null || !username.equals(Sesion.usuario(s))) {
+			return new ResponseEntity<>(mensaje("Solo puedes borrar tu propia cuenta"), HttpStatus.FORBIDDEN);
+		}
+		Usuario u = usuarioService.findByUsername(username);
+		if (u == null) return new ResponseEntity<>(mensaje("El usuario no existe"), HttpStatus.NOT_FOUND);
+		boolean ok = u.isTieneClave()
+				? datos.str("password") != null && Claves.coincide(datos.str("password"), u.getPassword())
+				: username.equals(datos.str("confirmacion"));
+		if (!ok) {
+			return new ResponseEntity<>(mensaje(u.isTieneClave() ? "La contraseña no es correcta" : "Escribe tu nombre de usuario para confirmar"), HttpStatus.FORBIDDEN);
+		}
+		borrarTodo(username);
+		s.invalidate();
+		return ResponseEntity.ok(mensaje("Cuenta borrada"));
+	}
+
+	private void borrarTodo(String username) {
+		Usuario u = usuarioService.findByUsername(username);
+		if (u == null) return;
+		cartaDao.deleteAll(cartaDao.findAllByUsuario(username));
+		cartaDao.flush();
+		albumDao.deleteAll(albumDao.findByUsuario(u));
+		albumDao.flush();
+		usuarioService.delete(username);
 	}
 }
