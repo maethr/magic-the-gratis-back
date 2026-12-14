@@ -155,16 +155,18 @@ public class ArchidektController {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
 		String url = API + "v3/?deckFormat=3&orderBy=-viewCount&commanderName=" + URLEncoder.encode(n, StandardCharsets.UTF_8);
-		return guardado("comandante|" + n.toLowerCase(), () -> {
+		return guardado("comandante2|" + n.toLowerCase(), () -> {
 			Map<String, Object> lista = mazosDe(url);
 			List<Map<String, Object>> mazos = (List<Map<String, Object>>) lista.get("mazos");
 			Map<String, Map<String, Object>> cuenta = new LinkedHashMap<>();
 			int leidos = 0;
+			List<Object> leidosIds = new ArrayList<>();
 			for (Map<String, Object> m : mazos) {
 				if (leidos >= MAZOS_MUESTRA) break;
 				Map<String, Object> d;
 				try { d = mazo(((Number) m.get("id")).longValue()); } catch (RuntimeException e) { continue; }
 				leidos++;
+				leidosIds.add(m.get("id"));
 				Set<String> vistas = new java.util.HashSet<>();
 				for (Map<String, Object> c : (List<Map<String, Object>>) d.get("cartas")) {
 					String oracle = String.valueOf(c.get("oracleId"));
@@ -174,22 +176,25 @@ public class ArchidektController {
 					Map<String, Object> e = cuenta.computeIfAbsent(oracle, k -> {
 						Map<String, Object> x = new LinkedHashMap<>();
 						x.put("oracleId", oracle); x.put("scryfallId", c.get("scryfallId")); x.put("nombre", c.get("nombre"));
-						x.put("tipos", tipos); x.put("mazos", 0);
+						x.put("tipos", tipos); x.put("mazos", 0); x.put("en", new ArrayList<>());
 						return x;
 					});
 					e.put("mazos", (Integer) e.get("mazos") + 1);
+					((List<Object>) e.get("en")).add(m.get("id"));
 				}
 			}
 			final int total = leidos;
 			List<Map<String, Object>> cartas = cuenta.values().stream()
-					.filter(e -> total > 0 && (Integer) e.get("mazos") * 100 / total >= 25)
+					// Las que llevan al menos 2 mazos: así se puede filtrar por estilo (etiquetas) en el navegador
+					.filter(e -> total > 0 && (Integer) e.get("mazos") >= Math.min(2, total))
 					.sorted((a, b) -> (Integer) b.get("mazos") - (Integer) a.get("mazos"))
-					.limit(60).toList();
+					.limit(180).toList();
 			Map<String, Object> out = new LinkedHashMap<>();
 			out.put("comandante", n);
 			out.put("muestra", total);
 			out.put("totalMazos", lista.get("total"));
 			out.put("mazos", mazos.subList(0, Math.min(12, mazos.size())));
+			out.put("leidos", leidosIds);
 			out.put("cartas", cartas);
 			return out;
 		});

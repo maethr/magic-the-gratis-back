@@ -24,6 +24,16 @@ public interface PrecioDiaDao extends JpaRepository<PrecioDia, Long> {
 	@Query("select p from precios p where p.scryfallId = ?1 and p.fecha >= ?2 order by p.fecha")
 	List<PrecioDia> deCarta(String id, LocalDate desde);
 
+	/**
+	 * Valor por día de las copias de los álbumes de un usuario, sumado en la base de datos:
+	 * una fila por fecha, sin cargar los precios de cada carta en memoria.
+	 */
+	@Query("select p.fecha, sum(c.cantidad * (case when c.acabado = 'foil' then p.eurFoil"
+			+ " when c.acabado = 'etched' then coalesce(p.eurEtched, p.eurFoil) else p.eur end))"
+			+ " from cartas c, precios p where p.scryfallId = c.scryfallId and c.album.usuario.username = ?1"
+			+ " and c.album.tipo = 'album' and p.fecha >= ?2 group by p.fecha order by p.fecha")
+	List<Object[]> valorPorDia(String usuario, LocalDate desde);
+
 	@Query("select distinct c.scryfallId from cartas c")
 	List<String> idsGuardados();
 }

@@ -51,20 +51,11 @@ public class PreciosController {
 	@GetMapping("/user/{user}/precios/historia")
 	public List<Map<String, Object>> historia(@PathVariable String user, @RequestParam(defaultValue = "90") int dias, HttpSession s) {
 		Sesion.exigirDueno(s, user);
-		List<Carta> mias = propias(user);
-		if (mias.isEmpty()) return List.of();
-		Map<String, List<Carta>> porId = mias.stream().collect(Collectors.groupingBy(Carta::getScryfallId));
-		TreeMap<LocalDate, Double> valor = new TreeMap<>();
-		for (PrecioDia p : precios.desde(porId.keySet(), LocalDate.now().minusDays(Math.min(Math.max(dias, 1), 400)))) {
-			double v = 0;
-			for (Carta c : porId.get(p.getScryfallId())) {
-				Double e = p.segun(c.getAcabado());
-				if (e != null) v += e * c.getCantidad();
-			}
-			valor.merge(p.getFecha(), v, Double::sum);
-		}
 		List<Map<String, Object>> r = new ArrayList<>();
-		valor.forEach((f, v) -> r.add(Map.of("fecha", f.toString(), "valor", Math.round(v * 100) / 100.0)));
+		for (Object[] f : precios.valorPorDia(user, LocalDate.now().minusDays(Math.min(Math.max(dias, 1), 400)))) {
+			double v = f[1] == null ? 0 : ((Number) f[1]).doubleValue();
+			r.add(Map.of("fecha", f[0].toString(), "valor", Math.round(v * 100) / 100.0));
+		}
 		return r;
 	}
 
