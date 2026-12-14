@@ -58,7 +58,11 @@ public class ArchidektController {
 		}
 		String url = API + "v3/?deckFormat=" + formato + "&orderBy=" + orden + "&page=" + pagina
 				+ (q.isBlank() ? "" : "&name=" + URLEncoder.encode(q.trim(), StandardCharsets.UTF_8));
-		return guardado(url, () -> {
+		return guardado(url, () -> mazosDe(url));
+	}
+
+	private Map<String, Object> mazosDe(String url) {
+		{
 			Map r = pedir(url);
 			List<Map<String, Object>> lista = new ArrayList<>();
 			for (Object o : (List) r.getOrDefault("results", List.of())) {
@@ -84,7 +88,7 @@ public class ArchidektController {
 			out.put("hayMas", r.get("next") != null);
 			out.put("mazos", lista);
 			return out;
-		});
+		}
 	}
 
 	@GetMapping("/mazos/{id}")
@@ -137,6 +141,60 @@ public class ArchidektController {
 		});
 	}
 
+	/** Cuántos mazos de un comandante se leen para calcular sus cartas más jugadas. */
+	private static final int MAZOS_MUESTRA = 12;
+
+	/**
+	 * Un comandante visto por la comunidad: sus mazos públicos más vistos en Archidekt y las cartas
+	 * que más se repiten en ellos (cálculo propio sobre esa muestra). Se guarda un día.
+	 */
+	@GetMapping("/comandante")
+	public Map<String, Object> comandante(@RequestParam String nombre) {
+		String n = nombre.trim();
+		if (n.length() < 2 || n.length() > 141 || !n.matches("[\\p{L}\\p{N} ,'\\-.!?&:/]+")) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		String url = API + "v3/?deckFormat=3&orderBy=-viewCount&commanderName=" + URLEncoder.encode(n, StandardCharsets.UTF_8);
+		return guardado("comandante|" + n.toLowerCase(), () -> {
+			Map<String, Object> lista = mazosDe(url);
+			List<Map<String, Object>> mazos = (List<Map<String, Object>>) lista.get("mazos");
+			Map<String, Map<String, Object>> cuenta = new LinkedHashMap<>();
+			int leidos = 0;
+			for (Map<String, Object> m : mazos) {
+				if (leidos >= MAZOS_MUESTRA) break;
+				Map<String, Object> d;
+				try { d = mazo(((Number) m.get("id")).longValue()); } catch (RuntimeException e) { continue; }
+				leidos++;
+				Set<String> vistas = new java.util.HashSet<>();
+				for (Map<String, Object> c : (List<Map<String, Object>>) d.get("cartas")) {
+					String oracle = String.valueOf(c.get("oracleId"));
+					List<?> tipos = c.get("tipos") instanceof List<?> t ? t : List.of();
+					if (!"principal".equals(c.get("zona")) || tipos.contains("Land") && String.valueOf(c.get("nombre")).matches("(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest|Wastes)")) continue;
+					if (!vistas.add(oracle)) continue;
+					Map<String, Object> e = cuenta.computeIfAbsent(oracle, k -> {
+						Map<String, Object> x = new LinkedHashMap<>();
+						x.put("oracleId", oracle); x.put("scryfallId", c.get("scryfallId")); x.put("nombre", c.get("nombre"));
+						x.put("tipos", tipos); x.put("mazos", 0);
+						return x;
+					});
+					e.put("mazos", (Integer) e.get("mazos") + 1);
+				}
+			}
+			final int total = leidos;
+			List<Map<String, Object>> cartas = cuenta.values().stream()
+					.filter(e -> total > 0 && (Integer) e.get("mazos") * 100 / total >= 25)
+					.sorted((a, b) -> (Integer) b.get("mazos") - (Integer) a.get("mazos"))
+					.limit(60).toList();
+			Map<String, Object> out = new LinkedHashMap<>();
+			out.put("comandante", n);
+			out.put("muestra", total);
+			out.put("totalMazos", lista.get("total"));
+			out.put("mazos", mazos.subList(0, Math.min(12, mazos.size())));
+			out.put("cartas", cartas);
+			return out;
+		});
+	}
+
 	/** La descripción viene en formato Quill ({ops:[{insert:"…"}]}) o como texto: se deja en texto plano y corto. */
 	private static String textoDe(Object desc) {
 		if (desc == null) return null;
@@ -154,7 +212,7 @@ public class ArchidektController {
 
 	private Map pedir(String url) {
 		try {
-			Map r = http.exchange(RequestEntity.get(url).headers(cabeceras).build(), Map.class).getBody();
+			Map r = http.exchange(RequestEntity.get(java.net.URI.create(url)).headers(cabeceras).build(), Map.class).getBody();
 			if (r == null) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY);
 			return r;
 		} catch (org.springframework.web.client.HttpClientErrorException.NotFound e) {
