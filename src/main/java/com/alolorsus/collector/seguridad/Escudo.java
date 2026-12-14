@@ -32,7 +32,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class Escudo extends OncePerRequestFilter {
 
 	/** Peticiones por minuto y por IP de cada grupo. */
-	private static final int LIMITE_CUENTA = 15, LIMITE_FUERA = 60, LIMITE_GENERAL = 600;
+	private static final int LIMITE_CUENTA = 15, LIMITE_FUERA = 60, LIMITE_GENERAL = 600, LIMITE_SCRYFALL = 400;
 
 	private final Map<String, AtomicInteger> cuentas = new ConcurrentHashMap<>();
 	private volatile long minuto = 0;
@@ -58,6 +58,8 @@ public class Escudo extends OncePerRequestFilter {
 			grupo = "cuenta"; limite = LIMITE_CUENTA;
 		} else if (ruta.startsWith("/collector/publico/archidekt") || ruta.startsWith("/mtgdb")) {
 			grupo = "fuera"; limite = LIMITE_FUERA;
+		} else if (ruta.startsWith("/collector/publico/scryfall/")) {
+			grupo = "scryfall"; limite = LIMITE_SCRYFALL;
 		} else {
 			grupo = "general"; limite = LIMITE_GENERAL;
 		}
