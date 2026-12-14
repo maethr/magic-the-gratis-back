@@ -37,7 +37,7 @@ public class Album implements Serializable {
 	private List<Carta> cartas;
 
 	@ManyToOne
-	@JsonManagedReference
+	@com.fasterxml.jackson.annotation.JsonIgnore
 	private Usuario usuario;
 
 	/** album, deseos o mazo */
